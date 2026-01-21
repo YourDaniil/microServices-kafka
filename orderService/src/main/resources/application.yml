@@ -1,0 +1,57 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: order-service
+
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/shop_db
+    username: postgres
+    password: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  kafka:
+    bootstrap-servers: localhost:9092 # Адрес брокера. Снаружи докера это 9092.
+
+    producer:
+      # КЛЮЧ: У нас UUID, но для Кафки это просто строка.
+      # Используем стандартный сериализатор строк от Apache.
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+      # ЗНАЧЕНИЕ: У нас Java Record (OrderCreatedEvent).
+      # Кафка понимает только байты. Нам нужно превратить Java-объект в JSON.
+      # Для этого берем JsonSerializer от Spring Kafka.
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+      # Настройка JsonSerializer:
+      # Мы говорим: "Не добавляй в хедеры информацию о типах данных".
+      # (Это часто вызывает проблемы при общении между разными микросервисами, пока отключим).
+      properties:
+        spring.json.add.type.headers: false
+
+    consumer:
+      # ID группы потребителей. Обязательно!
+      group-id: order-service-group
+      # Читаем с самого начала, если подключились впервые
+      auto-offset-reset: earliest
+
+      # КЛЮЧ: Приходит строка (UUID)
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+      # ЗНАЧЕНИЕ: Приходит JSON
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+
+      properties:
+        # Доверяем всем пакетам (безопасность)
+        spring.json.trusted.packages: "*"
+        # СЮДА СМОТРИ: Поскольку заголовков нет, мы говорим жестко:
+        # "Всё, что придет в value, пытайся превратить в OrderCreatedEvent"
+        spring.json.value.default.type: ru.demo.common.events.PaymentProcessedEvent

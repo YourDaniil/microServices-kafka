@@ -1,0 +1,5 @@
+rootProject.name = 'microServices-kafka'
+
+include 'common'
+include 'orderService'
+include 'paymentService'
